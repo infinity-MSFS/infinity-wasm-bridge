@@ -86,6 +86,9 @@ type t = {
   // Whether the response listener is actually attached to the CommBus. The
   // handle existing is not the same thing — see `init`.
   mutable commBusBound: bool,
+  // Whether the sim has told us the view listener is connected. Registering
+  // before that is not known to take, so we don't claim it did.
+  mutable listenerReady: bool,
   mutable bindRetryTimerId: option<timerId>,
   mutable ws: option<webSocket>,
   mutable wsRetryTimerId: option<timerId>,
@@ -115,6 +118,7 @@ let make = (config: config): t => {
     config: resolved,
     commBus: None,
     commBusBound: false,
+    listenerReady: false,
     bindRetryTimerId: None,
     ws: None,
     wsRetryTimerId: None,
@@ -172,28 +176,41 @@ let sendAck = (
 // answer (bind, WS open), so a host that missed one gets the next.
 
 let sendReady = (relay: t): unit => {
+  // Built with Dict.make/Dict.set, NOT Dict.fromArray: the latter compiles to
+  // `Object.fromEntries`, which Coherent's JS engine does not implement. It
+  // throws at runtime in the sim and nowhere else.
+  let data = Dict.make()
+  Dict.set(data, "ready", JSON.Encode.bool(relay.commBusBound))
   let evt: Wire.wireMsg = Event({
     name: readyEventName,
-    data: JSON.Encode.object(
-      Dict.fromArray([("ready", JSON.Encode.bool(relay.commBusBound))]),
-    ),
+    data: JSON.Encode.object(data),
   })
   wsSend(relay, Wire.stringify(evt))
 }
 
-// Attach the response listener. Idempotent: `init` binds from two paths
-// because either one can be the one that wins the race, and a retry timer
-// covers the case where both lose.
+// Attach the response listener. Idempotent — `init` and the retry timer both
+// call it, and only the first one to succeed registers.
+//
+// `sendReady` is deliberately OUTSIDE the try: it is a consequence of a
+// successful bind, not part of one, and folding it in makes any failure of
+// its own read as "CommBus bind failed" — which is a much more alarming and
+// much less true thing to print.
 let bindCommBus = (relay: t, bus: viewListener): unit =>
   if !relay.commBusBound {
     switch relay.onWasmHandler {
     | Some(h) =>
-      try {
+      let bound = try {
         on_(bus, relay.config.responseEvent, h)
-        relay.commBusBound = true
-        sendReady(relay)
+        true
       } catch {
-      | exn => Console.error2("[msfs-bridge] CommBus bind failed:", exn)
+      | exn =>
+        Console.error2("[msfs-bridge] CommBus bind failed:", exn)
+        false
+      }
+      if bound {
+        relay.commBusBound = true
+        Console.log2("[msfs-bridge] CommBus bound:", relay.config.responseEvent)
+        sendReady(relay)
       }
     | None => ()
     }
@@ -331,14 +348,14 @@ and onHostCommand = (relay: t, cmd: Wire.wireMsg): unit =>
         // Distinguish "nobody answered" from "nobody could have answered" —
         // the two have completely different fixes, and the host can only
         // report what we put in the ack.
-        sendAck(
-          relay,
-          ~id=cmdId,
-          ~ok=false,
-          ~error=relay.commBusBound
-            ? "WASM_TIMEOUT: no response from WASM gauge"
-            : "COMMBUS_NOT_BOUND: response listener never attached — no WASM module is reachable",
-        )
+        let reason = relay.commBusBound
+          ? "WASM_TIMEOUT: no response from WASM gauge"
+          : "COMMBUS_NOT_BOUND: response listener never attached — no WASM module is reachable"
+        // Also log it here: the host's console and the sim's console are the
+        // two halves of this story, and only one of them can see whether the
+        // CommBus call went out at all.
+        Console.warn2("[msfs-bridge] request timed out:", reason)
+        sendAck(relay, ~id=cmdId, ~ok=false, ~error=reason)
       }, relay.config.requestTimeoutMs)
 
       Map.set(
@@ -456,28 +473,38 @@ let init = (relay: t): unit => {
 
   // Register the CommBus listener.
   //
-  // The continuation fires once the sim runtime has bound the listener —
+  // The continuation fires once the sim runtime has connected the listener —
   // which may be LATER, or may be RIGHT NOW. It fires synchronously whenever
   // the view listener is already connected: a second relay in the same gauge,
   // or any panel reload after the first. Reading `relay.commBus` from inside
   // it loses that case, because the assignment below hasn't run yet, and the
-  // silent `_ => ()` fallthrough then leaves the response listener unbound
-  // for the rest of the session. Every request the host makes times out, the
-  // socket stays open the whole time, and nothing anywhere reports a fault.
+  // silent fallthrough then leaves the response listener unbound for the rest
+  // of the session. Every request the host makes times out, the socket stays
+  // open the whole time, and nothing anywhere reports a fault.
   //
-  // So bind through a ref both paths can see, bind again unconditionally once
-  // the handle is in hand, and keep retrying if neither took. `bindCommBus`
-  // is idempotent, so exactly one listener is registered whichever path wins.
+  // Hence the ref: the continuation binds through something it can actually
+  // see. What it must NOT do is bind unconditionally after the call returns —
+  // registering on a listener the sim has not connected yet is not known to
+  // take, and marking ourselves bound on the strength of it would skip the
+  // continuation and reproduce the very bug this guards against, only now
+  // reported as `WASM_TIMEOUT` instead of `COMMBUS_NOT_BOUND`.
+  //
+  // So: bind here only if the continuation already ran (the synchronous
+  // case), otherwise let it bind, with the retry timer as the backstop for a
+  // continuation that never arrives at all.
   let busRef = ref(None)
-  let bus = registerViewListener("JS_LISTENER_COMM_BUS", () =>
+  let bus = registerViewListener("JS_LISTENER_COMM_BUS", () => {
+    relay.listenerReady = true
     switch busRef.contents {
     | Some(b) => bindCommBus(relay, b)
-    | None => () // fired synchronously — the bind below covers it
+    | None => () // fired synchronously — bound just below
     }
-  )
+  })
   busRef := Some(bus)
   relay.commBus = Some(bus)
-  bindCommBus(relay, bus)
+  if relay.listenerReady {
+    bindCommBus(relay, bus)
+  }
   scheduleBindRetry(relay)
 }
 
@@ -504,6 +531,7 @@ let destroy = (relay: t): unit => {
   }
   relay.commBus = None
   relay.commBusBound = false
+  relay.listenerReady = false
   relay.onWasmHandler = None
   switch relay.bindRetryTimerId {
   | Some(id) => clearTimeout(id)
