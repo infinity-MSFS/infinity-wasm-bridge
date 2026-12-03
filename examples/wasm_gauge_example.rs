@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 //! # Example: WASM Gauge (cannot compile without MSFS SDK)
 //!
 //! This file shows the complete pattern for integrating infinity-bridge-wasm

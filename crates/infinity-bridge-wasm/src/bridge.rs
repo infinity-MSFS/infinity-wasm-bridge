@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::rc::Rc;

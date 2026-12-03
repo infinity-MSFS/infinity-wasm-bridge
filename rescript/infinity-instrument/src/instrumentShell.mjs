@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Infinity Simulations LLC.
+ * SPDX-License-Identifier: MIT
+ */
+
 // instrumentShell.mjs
 //
 // Generic BaseInstrument subclass factory. ReScript cannot emit ES class

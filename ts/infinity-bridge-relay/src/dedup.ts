@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Infinity Simulations LLC.
+ * SPDX-License-Identifier: MIT
+ */
+
 export class DedupRing {
 	private readonly set = new Set<string>();
 	private readonly order: string[] = [];

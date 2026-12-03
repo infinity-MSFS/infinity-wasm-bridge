@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 // Wire protocol between host (desktop app) and gauge (in-sim).
 //
 // The TypeScript original used a discriminated union on a `t` field.

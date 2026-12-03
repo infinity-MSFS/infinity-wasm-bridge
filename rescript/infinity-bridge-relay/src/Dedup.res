@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 // Bounded LRU ring for deduplicating command IDs.
 //
 // The host may retry commands under network stress. When a retry arrives

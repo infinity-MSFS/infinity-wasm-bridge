@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 // Public API for defining MSFS BaseInstrument subclasses from ReScript.
 //
 // Consumers call `Instrument.define` with a spec record. The spec's

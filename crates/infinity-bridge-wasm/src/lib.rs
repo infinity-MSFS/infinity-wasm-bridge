@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 //!
 //! ```rust,ignore
 //! use infinity_bridge_wasm::{Bridge, BridgeConfig, CommBusBackend};

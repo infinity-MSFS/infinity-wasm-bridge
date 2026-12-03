@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 //! # Example: Host Application
 //!
 //! A standalone configurator application that demonstrates:

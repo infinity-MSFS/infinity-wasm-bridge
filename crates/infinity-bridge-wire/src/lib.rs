@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;

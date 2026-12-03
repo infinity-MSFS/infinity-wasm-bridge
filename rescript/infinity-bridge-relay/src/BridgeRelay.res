@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 // BridgeRelay — bidirectional bridge between a desktop host over
 // WebSocket and a WASM gauge over MSFS CommBus.
 //

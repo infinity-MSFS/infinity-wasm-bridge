@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Infinity Simulations LLC.
+ * SPDX-License-Identifier: MIT
+ */
+
 /// <reference types="@microsoft/msfs-types/pages/vcockpit/core/vcockpit" />
 /// <reference types="@microsoft/msfs-types/js/common" />
 

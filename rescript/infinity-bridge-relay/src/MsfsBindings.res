@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 // FFI bindings to the MSFS JS runtime and browser globals used by the
 // relay. Kept deliberately minimal — only what BridgeRelay.res touches.
 //

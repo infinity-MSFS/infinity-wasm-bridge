@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Infinity Simulations LLC.
+// SPDX-License-Identifier: MIT
+
 //! # Example: Fake Gauge
 //!
 //! Simulates the full JS relay + WASM gauge pipeline as a single WebSocket
